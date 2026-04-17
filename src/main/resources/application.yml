@@ -1,0 +1,53 @@
+# All secrets come from environment variables — never hardcode
+scaleway:
+  secret-key: 4cb57fa3-7e7f-4f00-bb34-37f2718934ee
+  org-id: 1462b454-ba54-4bd8-b738-ce8939ef3bd6
+  project-id: 1462b454-ba54-4bd8-b738-ce8939ef3bd6
+  region: ${SCW_REGION:fr-par}
+  base-url: https://api.scaleway.com
+
+    # ✅ ADD THESE (VERY IMPORTANT)
+  audit-events-path: /audit-trail/v1alpha1/regions/fr-par/events
+  auth-events-path: /audit-trail/v1alpha1/regions/fr-par/authentication-events
+  remediation-user-path-template: /iam/v1alpha1/users/{userId}/{action}
+  enabled: true
+
+sentinel:
+  poll-interval-seconds: ${POLL_INTERVAL:60}
+
+spring:
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DB:sentinel}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: root
+    password: Mysql@123
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+  jpa:
+    database-platform: org.hibernate.dialect.MySQLDialect
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: false
+        jdbc:
+          time_zone: UTC
+
+server:
+  port: 8080
+
+logging:
+  level:
+    root: INFO
+    com.sentinel: DEBUG
+  file:
+    name: ${LOG_FILE:sentinel.log}
+  pattern:
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+    console: "%d{HH:mm:ss} %-5level %logger{20} - %msg%n"

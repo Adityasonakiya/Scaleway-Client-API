@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Audit Sentinel Dashboard</title>
+
+    <style>
+        body {
+            font-family: "Segoe UI", Arial;
+            margin: 0;
+            background: #f5f6fa;
+        }
+
+        h2 {
+            text-align: center;
+            padding: 20px;
+            margin: 0;
+        }
+
+        .container {
+            width: 95%;
+            margin: auto;
+        }
+
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th {
+            background: #2f3640;
+            color: white;
+            padding: 12px;
+            position: sticky;
+            top: 0;
+        }
+
+        td {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+        }
+
+        tr:hover {
+            background: #f1f2f6;
+        }
+
+        /* Severity badges */
+        .badge {
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .HIGH {
+            background: #ff4757;
+            color: white;
+        }
+
+        .MEDIUM {
+            background: #ffa502;
+            color: white;
+        }
+
+        .LOW {
+            background: #2ed573;
+            color: white;
+        }
+
+        /* Buttons */
+        button {
+            padding: 6px 10px;
+            border-radius: 6px;
+            border: none;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .lock {
+            background: #e84118;
+            color: white;
+        }
+
+        .unlock {
+            background: #44bd32;
+            color: white;
+        }
+
+        .preview {
+            background: #0984e3;
+            color: white;
+        }
+
+        .resolved {
+            background: #dcdde1 !important;
+        }
+
+        /* Pagination */
+        .pagination {
+            text-align: center;
+            margin-top: 15px;
+        }
+
+        .pagination button {
+            margin: 5px;
+            padding: 8px 12px;
+            background: #2f3640;
+            color: white;
+        }
+
+        .pagination span {
+            margin: 0 10px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h2>🚨 Audit Sentinel Dashboard</h2>
+
+    <div class="container">
+        <div class="card">
+
+            <table id="alertTable">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>User</th>
+                        <th>Type</th>
+                        <th>Severity</th>
+                        <th>IP</th>
+                        <th>Time</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+
+            <div class="pagination">
+                <button onclick="prevPage()">⬅ Prev 5</button>
+                <span id="pageInfo"></span>
+                <button onclick="nextPage()">Next 5 ➡</button>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        let currentPage = 0;
+        const pageSize = 6;
+        let totalPages = 0;
+
+        async function fetchAlerts() {
+            const res = await fetch(`/api/alerts?page=${currentPage}&size=${pageSize}`);
+            const data = await res.json();
+
+            const tbody = document.querySelector("#alertTable tbody");
+            tbody.innerHTML = "";
+
+            data.content.forEach(alert => {
+                const row = document.createElement("tr");
+
+                if (alert.resolved) row.classList.add("resolved");
+
+                row.innerHTML = `
+            <td>${alert.id}</td>
+            <td>${alert.userId}</td>
+            <td>${alert.type}</td>
+            <td><span class="badge ${alert.severity}">${alert.severity}</span></td>
+            <td>${alert.sourceIp}</td>
+            <td>${new Date(alert.timestamp).toLocaleString()}</td>
+            <td>${alert.resolved ? "Resolved" : "Active"}</td>
+            <td>
+    ${alert.resolved ? `
+        <button class="unlock" onclick="unlockUser('${alert.userId}')">Unlock</button>
+    ` : `
+        <button class="lock" onclick="lockUser('${alert.userId}')">Lock</button>
+    `}
+</td>
+        `;
+
+                tbody.appendChild(row);
+            });
+
+            totalPages = data.totalPages;
+
+            document.getElementById("pageInfo").innerText =
+                `Page ${currentPage + 1} of ${totalPages}`;
+        }
+
+        function nextPage() {
+            if (currentPage < totalPages - 1) {
+                currentPage++;
+                fetchAlerts();
+            }
+        }
+
+        function prevPage() {
+            if (currentPage > 0) {
+                currentPage--;
+                fetchAlerts();
+            }
+        }
+
+        function lockUser(userId) {
+            if (!confirm("Lock this user?")) return;
+
+            fetch(`/api/remediation/lock/${String(userId)}`, { method: "POST" })
+                .then(res => res.text())
+                .then(msg => {
+                    alert(msg);
+                    fetchAlerts(); // refresh UI
+                });
+        }
+
+        function unlockUser(userId) {
+            if (!confirm("Unlock this user?")) return;
+
+            fetch(`/api/remediation/unlock/${String(userId)}`, { method: "POST" })
+                .then(res => res.text())
+                .then(msg => {
+                    alert(msg);
+                    fetchAlerts();
+                });
+        }
+
+        function previewUser(userId) {
+            fetch(`/api/remediation/preview/${userId}`)
+                .then(res => res.json())
+                .then(data => {
+                    alert(
+                        "User: " + data.userId +
+                        "\nEnabled: " + data.enabled +
+                        "\nConfigured: " + data.configured
+                    );
+                });
+        }
+
+        // Auto refresh
+        setInterval(fetchAlerts, 5000);
+        fetchAlerts();
+    </script>
+
+</body>
+
+</html>
